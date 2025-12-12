@@ -1,0 +1,25 @@
+@inherits LayoutComponentBase
+
+<div class="mh-shell">
+    <NavMenu />
+
+    <div class="mh-shell__main">
+        <header class="mh-shell__header">
+            <div class="mh-shell__welcome">
+                <span class="mh-shell__eyebrow">Welcome back</span>
+                <h2 class="mh-shell__headline">
+                    We're glad you're here today.
+                </h2>
+            </div>
+            <div class="mh-shell__header-actions">
+                <span class="mh-chip mh-chip--presence">
+                    <i class="fas fa-circle"></i> Calm support online
+                </span>
+            </div>
+        </header>
+
+        <main class="mh-shell__content">
+            @Body
+        </main>
+    </div>
+</div>

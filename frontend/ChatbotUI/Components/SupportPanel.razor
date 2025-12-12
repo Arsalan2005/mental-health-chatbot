@@ -1,0 +1,102 @@
+@* Support Panel Component *@
+@if (currentSupportPlan != null)
+{
+    <div class="card border-info mb-3">
+        <div class="card-header bg-info text-white">
+            <h6 class="mb-0">
+                <i class="fas fa-hands-helping"></i> 
+                Immediate Support - @currentSupportPlan.SupportNeed.Replace("_", " ").ToUpper()
+            </h6>
+        </div>
+        <div class="card-body">
+            @if (currentSupportPlan.ImmediateActions?.Any() == true)
+            {
+                <div class="mb-3">
+                    <h6 class="text-primary">🎯 Try This Right Now:</h6>
+                    <ul class="list-unstyled">
+                        @foreach (var action in currentSupportPlan.ImmediateActions)
+                        {
+                            <li class="mb-2">
+                                <i class="fas fa-arrow-right text-success"></i> @action
+                            </li>
+                        }
+                    </ul>
+                    @if (!string.IsNullOrEmpty(currentSupportPlan.EstimatedReliefTime))
+                    {
+                        <small class="text-muted">
+                            <i class="fas fa-clock"></i> Expected relief: @currentSupportPlan.EstimatedReliefTime
+                        </small>
+                    }
+                </div>
+            }
+
+            @if (currentSupportPlan.CopingResources?.Any() == true)
+            {
+                <div class="mb-3">
+                    <h6 class="text-secondary">📚 Additional Resources:</h6>
+                    @foreach (var resource in currentSupportPlan.CopingResources.Take(2))
+                    {
+                        <div class="border-start border-3 border-secondary ps-3 mb-2">
+                            <strong>@resource.Title</strong> 
+                            <small class="text-success">(⭐ @resource.EffectivenessRating.ToString("F1")/10)</small>
+                            <br/>
+                            <small class="text-muted">@resource.Description - @resource.EstimatedTime</small>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="d-flex justify-content-between">
+                <button class="btn btn-outline-success btn-sm" @onclick="MarkHelpful">
+                    <i class="fas fa-thumbs-up"></i> This Helped
+                </button>
+                <button class="btn btn-outline-info btn-sm" @onclick="GetMoreSupport">
+                    <i class="fas fa-plus"></i> More Resources
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="DismissSupport">
+                    <i class="fas fa-times"></i> Dismiss
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public SupportPlan? currentSupportPlan { get; set; }
+    [Parameter] public EventCallback<string> OnSupportAction { get; set; }
+
+    private async Task MarkHelpful()
+    {
+        await OnSupportAction.InvokeAsync("helpful");
+        currentSupportPlan = null;
+    }
+
+    private async Task GetMoreSupport()
+    {
+        await OnSupportAction.InvokeAsync("more_resources");
+    }
+
+    private async Task DismissSupport()
+    {
+        await OnSupportAction.InvokeAsync("dismiss");
+        currentSupportPlan = null;
+    }
+
+    public class SupportPlan
+    {
+        public string SupportNeed { get; set; } = "";
+        public List<string>? ImmediateActions { get; set; }
+        public List<CopingResource>? CopingResources { get; set; }
+        public string EstimatedReliefTime { get; set; } = "";
+        public bool ProfessionalAvailable { get; set; }
+    }
+
+    public class CopingResource
+    {
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public List<string>? Instructions { get; set; }
+        public string EstimatedTime { get; set; } = "";
+        public double EffectivenessRating { get; set; }
+    }
+}

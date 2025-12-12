@@ -1,0 +1,285 @@
+@page "/chat-responsive"
+@using ChatbotUI.Services
+@inject MentalHealthChatService ChatService
+@inject IJSRuntime JS
+
+<PageTitle>Mental Health Chat</PageTitle>
+
+<div class="chat-container">
+    <div class="chat-header">
+        <div class="header-content">
+            <div class="header-left">
+                <i class="bi bi-chat-heart-fill"></i>
+                <h1>Mental Health Support Chat</h1>
+            </div>
+            <div class="header-actions">
+                @if (!string.IsNullOrEmpty(_sessionId))
+                {
+                    <button class="btn btn-outline-light btn-sm" @onclick="ResetConversation" disabled="@_isLoading">
+                        <i class="bi bi-arrow-clockwise"></i> New
+                    </button>
+                }
+                <span class="connection-status @(_isConnected ? "connected" : "disconnected")">
+                    <i class="bi @(_isConnected ? "bi-circle-fill" : "bi-x-circle-fill")"></i>
+                    @(_isConnected ? "Online" : "Offline")
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="chat-body">
+        <div class="messages-container" id="messages-container">
+            @if (_messages.Count == 0)
+            {
+                <div class="welcome-message">
+                    <div class="welcome-icon">
+                        <i class="bi bi-chat-dots"></i>
+                    </div>
+                    <h2>Welcome to Mental Health Support</h2>
+                    <p>I'm here to listen and provide support. Feel free to share what's on your mind.</p>
+                    <div class="quick-starters">
+                        <h3>You can start with:</h3>
+                        <div class="starter-buttons">
+                            <button class="starter-btn" @onclick="@(() => SendQuickMessage(MsgAnxious))">
+                                <i class="bi bi-emoji-frown"></i> I am feeling anxious
+                            </button>
+                            <button class="starter-btn" @onclick="@(() => SendQuickMessage(MsgTalk))">
+                                <i class="bi bi-chat-left-text"></i> I need someone to talk to
+                            </button>
+                            <button class="starter-btn" @onclick="@(() => SendQuickMessage(MsgStress))">
+                                <i class="bi bi-briefcase"></i> I am stressed about work
+                            </button>
+                            <button class="starter-btn" @onclick="@(() => SendQuickMessage(MsgSleep))">
+                                <i class="bi bi-moon-stars"></i> I cannot sleep well
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @foreach (var message in _messages)
+                {
+                    <div class="message @message.Role">
+                        <div class="message-avatar">
+                            @if (message.Role == "user")
+                            {
+                                <i class="bi bi-person-circle"></i>
+                            }
+                            else
+                            {
+                                <i class="bi bi-robot"></i>
+                            }
+                        </div>
+                        <div class="message-content">
+                            <div class="message-bubble">
+                                @((MarkupString)FormatMessage(message.Content))
+                            </div>
+                            <div class="message-time">
+                                @message.Timestamp.ToString("h:mm tt")
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (_isLoading)
+                {
+                    <div class="message assistant">
+                        <div class="message-avatar">
+                            <i class="bi bi-robot"></i>
+                        </div>
+                        <div class="message-content">
+                            <div class="message-bubble typing-indicator">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="chat-footer">
+        @if (!_isConnected)
+        {
+            <div class="alert alert-warning mb-2">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                Unable to connect to chat service. Please make sure the service is running.
+            </div>
+        }
+        
+        <div class="input-container">
+            <textarea 
+                @bind="_userInput" 
+                @bind:event="oninput"
+                @onkeydown="HandleKeyPress"
+                placeholder="Type your message here... (Shift+Enter for new line)"
+                rows="1"
+                maxlength="1000"
+                disabled="@(_isLoading || !_isConnected)"
+                class="form-control message-input"
+                id="message-input">
+            </textarea>
+            
+            <button 
+                @onclick="SendMessage" 
+                disabled="@(_isLoading || string.IsNullOrWhiteSpace(_userInput) || !_isConnected)"
+                class="btn btn-primary send-btn">
+                @if (_isLoading)
+                {
+                    <span class="spinner-border spinner-border-sm"></span>
+                }
+                else
+                {
+                    <i class="bi bi-send-fill"></i>
+                }
+            </button>
+        </div>
+        
+        <div class="input-footer">
+            <small class="text-muted">
+                <i class="bi bi-info-circle"></i> 
+                This is a support tool, not a replacement for professional mental health care.
+            </small>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<DisplayMessage> _messages = new();
+    private string _userInput = string.Empty;
+    private string? _sessionId;
+    private bool _isLoading = false;
+    private bool _isConnected = false;
+
+    // Quick starter constants to avoid Razor quoting issues
+    private const string MsgAnxious = "I am feeling anxious";
+    private const string MsgTalk = "I need someone to talk to";
+    private const string MsgStress = "I am stressed about work";
+    private const string MsgSleep = "I cannot sleep well";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CheckConnection();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_messages.Count > 0)
+        {
+            await ScrollToBottom();
+        }
+    }
+
+    private async Task CheckConnection()
+    {
+        _isConnected = await ChatService.IsServiceHealthyAsync();
+        StateHasChanged();
+    }
+
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(_userInput) || _isLoading || !_isConnected)
+            return;
+
+        var userMessage = _userInput.Trim();
+        _userInput = string.Empty;
+
+        _messages.Add(new DisplayMessage
+        {
+            Role = "user",
+            Content = userMessage,
+            Timestamp = DateTime.Now
+        });
+
+        _isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            var response = await ChatService.SendMessageAsync(userMessage, _sessionId);
+
+            if (response != null)
+            {
+                _sessionId = response.SessionId;
+
+                _messages.Add(new DisplayMessage
+                {
+                    Role = "assistant",
+                    Content = response.Response,
+                    Timestamp = DateTime.Now
+                });
+            }
+            else
+            {
+                _messages.Add(new DisplayMessage
+                {
+                    Role = "system",
+                    Content = "Sorry, I'm having trouble connecting right now. Please try again.",
+                    Timestamp = DateTime.Now
+                });
+                _isConnected = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error: {ex.Message}");
+            _isConnected = false;
+        }
+        finally
+        {
+            _isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SendQuickMessage(string message)
+    {
+        _userInput = message;
+        await SendMessage();
+    }
+
+    private async Task ResetConversation()
+    {
+        if (_sessionId != null)
+        {
+            await ChatService.DeleteSessionAsync(_sessionId);
+        }
+        
+        _messages.Clear();
+        _sessionId = null;
+        _userInput = string.Empty;
+        StateHasChanged();
+    }
+
+    private async Task HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await SendMessage();
+        }
+    }
+
+    private async Task ScrollToBottom()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("scrollToBottom", "messages-container");
+        }
+        catch { }
+    }
+
+    private string FormatMessage(string content)
+    {
+        return content.Replace("\n", "<br>");
+    }
+
+    private class DisplayMessage
+    {
+        public string Role { get; set; } = string.Empty;
+        public string Content { get; set; } = string.Empty;
+        public DateTime Timestamp { get; set; }
+    }
+}

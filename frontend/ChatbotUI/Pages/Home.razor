@@ -1,0 +1,228 @@
+@page "/"
+@using System.Net.Http.Json
+@using System.Text.Json.Serialization
+
+<PageTitle>Calm Companion</PageTitle>
+
+<section class="card home-intro floating-clouds">
+    <div class="home-intro__content">
+        <span class="home-intro__eyebrow">Daily check-in</span>
+        <h1 class="home-intro__title">Hey there, how are you feeling today?</h1>
+        <p class="home-intro__summary">
+            Take a moment to name how the day feels. Choose a quick snapshot or jump straight into a conversation—
+            there’s no wrong place to start.
+        </p>
+
+        <div class="home-intro__mood">
+            <label class="home-intro__mood-label" for="mood-snapshot">Quick mood snapshot</label>
+            <div class="mood-slider">
+                <input id="mood-snapshot"
+                       type="range"
+                       min="0"
+                       max="4"
+                       step="1"
+                       @bind="moodSnapshot"
+                       @bind:event="oninput" />
+                <div class="mood-slider__ticks">
+                    <span>Low</span>
+                    <span>Tender</span>
+                    <span>Steady</span>
+                    <span>Hopeful</span>
+                    <span>Bright</span>
+                </div>
+            </div>
+            <div class="mood-slider__insight">
+                <span class="mood-slider__tag">@CurrentMoodLabel</span>
+                <small>@CurrentMoodNote</small>
+            </div>
+        </div>
+
+        <div class="home-intro__actions">
+            <a href="/chat" class="btn btn-primary btn-lg">
+                <i class="fas fa-comments me-2"></i>
+                Open Assistant
+            </a>
+            <a href="/analytics" class="btn btn-outline-primary btn-lg">
+                <i class="fas fa-wave-square me-2"></i>
+                View Mood Insights
+            </a>
+        </div>
+    </div>
+    <div class="home-intro__visual">
+        <svg viewBox="0 0 320 260" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+                <linearGradient id="introGradient" x1="0" x2="1" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#AED6F1" stop-opacity="0.9" />
+                    <stop offset="100%" stop-color="#F9FBFD" stop-opacity="0.2" />
+                </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="320" height="260" rx="32" fill="url(#introGradient)" />
+            <path d="M32,200 C88,140 150,180 200,140 C240,108 270,130 288,108"
+                  stroke="#82E0AA" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.45" />
+            <circle cx="92" cy="150" r="9" fill="#7FB3D5" opacity="0.75" />
+            <circle cx="210" cy="122" r="11" fill="#82E0AA" opacity="0.65" />
+            <circle cx="260" cy="180" r="7" fill="#7FB3D5" opacity="0.55" />
+        </svg>
+        <div class="home-intro__floating-card">
+            <span class="home-intro__floating-label">Progress quote</span>
+            <p>“Small steps still move you forward.”</p>
+        </div>
+    </div>
+</section>
+
+<section class="home-panels">
+    <div class="card home-card home-card--journal">
+        <header class="home-card__header">
+            <div>
+                <h2>Reflection journal</h2>
+                <p class="home-card__subtitle">Keep your thoughts in one calm space.</p>
+            </div>
+            <a href="/chat" class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-pen me-2"></i>
+                Add today’s note
+            </a>
+        </header>
+
+        <div class="home-stats-grid">
+            <div class="home-stat">
+                <span class="home-stat__label">Entries logged</span>
+                <strong>@(quickStats?.TotalEntries ?? 0)</strong>
+                <small>Showing this week’s rhythm</small>
+            </div>
+            <div class="home-stat">
+                <span class="home-stat__label">Average mood</span>
+                <strong>@(quickStats != null ? quickStats.AverageMood.ToString("F1") : "--")</strong>
+                <small>@DescribeAverageMood()</small>
+            </div>
+            <div class="home-stat">
+                <span class="home-stat__label">Check-in streak</span>
+                <strong>@GetStreakDays() days</strong>
+                <small>@GetMoodTrend()</small>
+            </div>
+        </div>
+
+        <div class="home-card__body">
+            <article class="home-card__item">
+                <div>
+                    <h3>Continue your conversation</h3>
+                    <p>Open your last chat and pick up where you left off.</p>
+                </div>
+                <a href="/chat" class="pill-link">
+                    Resume
+                    <i class="fas fa-arrow-right"></i>
+                </a>
+            </article>
+            <article class="home-card__item">
+                <div>
+                    <h3>Capture a reflection</h3>
+                    <p>Jot down one thought, win, or worry from today.</p>
+                </div>
+                <a href="/chat" class="pill-link">
+                    Write now
+                    <i class="fas fa-arrow-right"></i>
+                </a>
+            </article>
+        </div>
+
+        <footer class="home-card__footer">
+            <div>
+                <span class="home-card__footer-label">Check-ins this week</span>
+                <div class="home-checkins">
+                    @for (var i = 0; i < 7; i++)
+                    {
+                        var filled = quickStats?.TotalEntries > i;
+                        <span class="home-checkins__dot @(filled ? "is-filled" : null)"></span>
+                    }
+                </div>
+            </div>
+            <div>
+                <span class="home-card__footer-label">Photo moments saved</span>
+                <div class="home-checkins home-checkins--squares">
+                    @for (var i = 0; i < 6; i++)
+                    {
+                        <span class="home-checkins__dot"></span>
+                    }
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <div class="card home-card home-card--tools">
+        <header class="home-card__header">
+            <div>
+                <h2>Calm tools for right now</h2>
+                <p class="home-card__subtitle">Pick a gentle action that fits your energy.</p>
+            </div>
+        </header>
+
+        <div class="home-tools-grid">
+            <a class="home-tool home-tool--calm" href="/chat">
+                <span class="home-tool__title">Calm now</span>
+                <small>2-minute grounding pause</small>
+            </a>
+            <a class="home-tool home-tool--check" href="/chat">
+                <span class="home-tool__title">Mood check</span>
+                <small>Share how today feels</small>
+            </a>
+            <a class="home-tool home-tool--plan" href="/chat">
+                <span class="home-tool__title">Tiny plan</span>
+                <small>Set one doable step</small>
+            </a>
+        </div>
+
+        <div class="home-tip">
+            <span class="home-tip__label">Tip for today</span>
+            <p>
+                A steady five-minute pause can reset the afternoon. Try pairing a slow stretch with three longer exhales.
+            </p>
+        </div>
+
+        <div class="home-quote-card">
+            <i class="fas fa-quote-left"></i>
+            <p>“You don’t have to feel ready. Showing up as you are is brave enough.”</p>
+        </div>
+    </div>
+</section>
+
+<section class="card home-card home-card--grounding floating-clouds">
+    <div class="home-card__header">
+        <div>
+            <span class="home-card__eyebrow">Featured support</span>
+            <h2>Grounding Breath Flow</h2>
+            <p class="home-card__subtitle">Stay for 2–4 minutes to settle your nervous system.</p>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/chat">
+            Begin practice
+        </a>
+    </div>
+
+    <div class="home-grounding">
+        <svg viewBox="0 0 420 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+                <linearGradient id="breathGradient" x1="0" x2="1" y1="1" y2="0">
+                    <stop offset="0%" stop-color="#EAF4FB" />
+                    <stop offset="100%" stop-color="#CFF3DF" />
+                </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="420" height="200" rx="32" fill="url(#breathGradient)" />
+            <path d="M40,150 C90,110 140,140 190,105 C240,70 290,130 340,95 C370,75 390,95 400,85"
+                  stroke="#7FB3D5" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.7" />
+        </svg>
+        <ul class="home-grounding__steps">
+            <li>
+                <span class="home-grounding__step-title">4-7-8 breathing</span>
+                <small>Inhale 4 • Hold 7 • Exhale 8</small>
+            </li>
+            <li>
+                <span class="home-grounding__step-title">5-4-3-2-1 grounding</span>
+                <small>Name senses around you</small>
+            </li>
+            <li>
+                <span class="home-grounding__step-title">Gratitude snapshot</span>
+                <small>Capture one gentle win</small>
+            </li>
+        </ul>
+    </div>
+</section>
+
+

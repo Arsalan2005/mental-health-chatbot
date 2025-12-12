@@ -1,0 +1,388 @@
+/* Real-time Chat Styles with Concurrent UI Enhancements */
+
+/* Typing indicator animation */
+.typing-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #6c757d;
+    font-style: italic;
+}
+
+.typing-dots {
+    display: flex;
+    gap: 2px;
+}
+
+.typing-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #6c757d;
+    animation: typing-bounce 1.4s infinite ease-in-out;
+}
+
+.typing-dots span:nth-child(1) { animation-delay: -0.32s; }
+.typing-dots span:nth-child(2) { animation-delay: -0.16s; }
+.typing-dots span:nth-child(3) { animation-delay: 0s; }
+
+@keyframes typing-bounce {
+    0%, 80%, 100% { 
+        transform: scale(0.8);
+        opacity: 0.5;
+    }
+    40% { 
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+/* Message animations */
+.message {
+    opacity: 0;
+    animation: message-slide-in 0.3s ease-out forwards;
+    transition: all 0.2s ease;
+}
+
+@keyframes message-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Connection status animations */
+.connection-status .badge {
+    transition: all 0.3s ease;
+    position: relative;
+}
+
+.connection-status .badge.bg-success::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    width: 8px;
+    height: 8px;
+    background-color: #28a745;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+    transform: translateY(-50%);
+}
+
+@keyframes pulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7);
+    }
+    70% {
+        box-shadow: 0 0 0 10px rgba(40, 167, 69, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(40, 167, 69, 0);
+    }
+}
+
+/* Message layout improvements */
+.user-message {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+}
+
+.user-message .message-content {
+    background-color: #007bff !important;
+    color: white;
+    max-width: 75%;
+    border-radius: 18px 18px 4px 18px;
+    margin-left: auto;
+}
+
+.bot-message {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 8px;
+}
+
+.bot-message .message-content {
+    background-color: #f8f9fa;
+    border: 1px solid #e9ecef;
+    max-width: 75%;
+    border-radius: 18px 18px 18px 4px;
+    margin-right: auto;
+}
+
+/* Crisis message styling */
+.crisis-message .message-content {
+    background: linear-gradient(135deg, #fff5f5 0%, #fed7d7 100%);
+    border: 2px solid #fc8181 !important;
+    box-shadow: 0 4px 12px rgba(252, 129, 129, 0.3);
+    animation: crisis-pulse 2s infinite;
+}
+
+@keyframes crisis-pulse {
+    0%, 100% {
+        box-shadow: 0 4px 12px rgba(252, 129, 129, 0.3);
+    }
+    50% {
+        box-shadow: 0 6px 20px rgba(252, 129, 129, 0.5);
+    }
+}
+
+.crisis-header {
+    border-bottom: 1px solid #fc8181;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+}
+
+.crisis-header i {
+    color: #e53e3e;
+    animation: shake 1s infinite;
+}
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+    20%, 40%, 60%, 80% { transform: translateX(2px); }
+}
+
+/* Support message styling */
+.support-message .message-content {
+    background: linear-gradient(135deg, #f0f9ff 0%, #dbeafe 100%);
+    border: 1px solid #3b82f6 !important;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+}
+
+.support-header {
+    border-bottom: 1px solid #3b82f6;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+}
+
+.support-header i {
+    color: #2563eb;
+}
+
+/* Performance indicators */
+.performance-badge {
+    font-size: 0.75rem;
+    padding: 2px 6px;
+    margin-left: 8px;
+    border-radius: 10px;
+}
+
+.performance-excellent {
+    background-color: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.performance-good {
+    background-color: #fff3cd;
+    color: #856404;
+    border: 1px solid #ffeaa7;
+}
+
+.performance-slow {
+    background-color: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+/* Input enhancements */
+.input-group input:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+    outline: none;
+}
+
+.input-group .btn {
+    transition: all 0.2s ease;
+}
+
+.input-group .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 123, 255, 0.3);
+}
+
+/* Loading states */
+.spinner-border-sm {
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+/* Chat container enhancements */
+#chat-messages {
+    scroll-behavior: smooth;
+    padding: 16px;
+}
+
+#chat-messages::-webkit-scrollbar {
+    width: 6px;
+}
+
+#chat-messages::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+#chat-messages::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+}
+
+#chat-messages::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* Error message styling */
+.error-message .message-content {
+    background-color: #f8d7da;
+    border: 1px solid #f5c6cb;
+    color: #721c24;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .user-message .message-content,
+    .bot-message .message-content {
+        max-width: 85%;
+    }
+    
+    .connection-status {
+        font-size: 0.8rem;
+    }
+    
+    .performance-badge {
+        display: none; /* Hide on mobile for cleaner look */
+    }
+}
+
+/* Real-time status indicators */
+.realtime-status {
+    position: relative;
+}
+
+.realtime-status::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 8px;
+    height: 8px;
+    background-color: #28a745;
+    border: 2px solid white;
+    border-radius: 50%;
+    animation: realtime-blink 3s infinite;
+}
+
+@keyframes realtime-blink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0.3; }
+}
+
+/* Message timestamp styling */
+.message-timestamp {
+    font-size: 0.7rem;
+    color: #6c757d;
+    margin-top: 4px;
+    text-align: right;
+}
+
+/* Support action buttons */
+.support-actions {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.support-actions .btn-sm {
+    font-size: 0.75rem;
+    padding: 4px 8px;
+    border-radius: 12px;
+}
+
+/* Crisis resource highlighting */
+.crisis-resource {
+    background: linear-gradient(90deg, #ffe5e5 0%, #ffcccc 100%);
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin: 4px 0;
+    border-left: 4px solid #dc3545;
+}
+
+.emergency-contact {
+    background: #fff;
+    border: 1px solid #dc3545;
+    border-radius: 6px;
+    padding: 8px;
+    margin: 4px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.emergency-contact .btn {
+    font-size: 0.8rem;
+    padding: 2px 8px;
+}
+
+/* WebSocket connection quality indicator */
+.connection-quality {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 8px;
+}
+
+.quality-bar {
+    width: 3px;
+    height: 12px;
+    background-color: #e9ecef;
+    border-radius: 1px;
+}
+
+.quality-bar.active-excellent { background-color: #28a745; }
+.quality-bar.active-good { background-color: #ffc107; }
+.quality-bar.active-poor { background-color: #dc3545; }
+
+/* Concurrent processing indicator */
+.processing-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #6c757d;
+    font-size: 0.8rem;
+}
+
+.processing-dots {
+    display: flex;
+    gap: 2px;
+}
+
+.processing-dots .dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background-color: #007bff;
+    animation: processing-wave 1.5s infinite ease-in-out;
+}
+
+.processing-dots .dot:nth-child(1) { animation-delay: -0.3s; }
+.processing-dots .dot:nth-child(2) { animation-delay: -0.15s; }
+.processing-dots .dot:nth-child(3) { animation-delay: 0s; }
+
+@keyframes processing-wave {
+    0%, 60%, 100% {
+        transform: scale(0.8);
+        opacity: 0.4;
+    }
+    30% {
+        transform: scale(1.2);
+        opacity: 1;
+    }
+}

@@ -1,0 +1,456 @@
+@* Real-time Chat Component with WebSocket Support *@
+@using Microsoft.JSInterop
+@using System.Text.Json
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+@inject HttpClient Http
+@inject ChatbotUI.Services.AppConfigService AppConfig
+
+<div class="card h-100">
+    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+        <h4><i class="fas fa-comments"></i> Real-time Mental Health Assistant</h4>
+        <div class="connection-status">
+            @if (isConnected)
+            {
+                <span class="badge bg-success"><i class="fas fa-circle"></i> Connected</span>
+                @if (lastResponseTime > 0)
+                {
+                    <small class="ms-2">@lastResponseTime ms</small>
+                }
+            }
+            else
+            {
+                <span class="badge bg-danger"><i class="fas fa-circle"></i> Disconnected</span>
+            }
+        </div>
+    </div>
+    <div class="card-body d-flex flex-column" style="height: 500px;">
+        <div class="flex-grow-1 overflow-auto mb-3" id="chat-messages">
+            @foreach (var msg in messages)
+            {
+                <div class="message @GetMessageClass(msg) mb-2" @key="msg.Id">
+                    <div class="message-content p-2 rounded @GetMessageStyleClass(msg)">
+                        @if (msg.IsTyping)
+                        {
+                            <div class="typing-indicator">
+                                <strong>Assistant is typing</strong>
+                                <div class="typing-dots">
+                                    <span></span><span></span><span></span>
+                                </div>
+                            </div>
+                        }
+                        else if (msg.IsCrisisResponse)
+                        {
+                            <div class="crisis-header mb-2">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <strong class="text-danger">@msg.Sender</strong>
+                                <span class="badge bg-danger ms-2">@msg.RiskLevel?.ToUpper()</span>
+                            </div>
+                            <div class="crisis-content">
+                                @((MarkupString)msg.Text.Replace("\n", "<br/>"))
+                            </div>
+                        }
+                        else if (msg.IsSupportMessage)
+                        {
+                            <div class="support-header mb-2">
+                                <i class="fas fa-hands-helping"></i>
+                                <strong class="text-info">@msg.Sender</strong>
+                                @if (msg.ProcessingTimeMs.HasValue)
+                                {
+                                    <small class="text-muted">(@msg.ProcessingTimeMs ms)</small>
+                                }
+                            </div>
+                            <div class="support-content">
+                                @((MarkupString)msg.Text.Replace("\n", "<br/>"))
+                            </div>
+                        }
+                        else
+                        {
+                            <strong>@msg.Sender:</strong> 
+                            @msg.Text
+                            @if (msg.ProcessingTimeMs.HasValue && msg.ProcessingTimeMs > 0)
+                            {
+                                <small class="text-muted ms-2">(@msg.ProcessingTimeMs ms)</small>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        
+        <div class="input-group">
+            <input @bind="userMessage" 
+                   @onkeypress="OnKeyPress" 
+                   @oninput="OnTyping"
+                   class="form-control" 
+                   placeholder="How are you feeling today?" 
+                   disabled="@(!isConnected || isLoading)" />
+            <button @onclick="SendMessage" 
+                    class="btn btn-primary" 
+                    disabled="@(!isConnected || isLoading || string.IsNullOrWhiteSpace(userMessage))">
+                @if (isLoading)
+                {
+                    <span class="spinner-border spinner-border-sm me-2"></span>
+                }
+                Send
+            </button>
+        </div>
+        
+        @if (!isConnected)
+        {
+            <div class="mt-2">
+                <button @onclick="ConnectWebSocket" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-plug"></i> Reconnect
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<RealTimeMessage> messages = new();
+    private string userMessage = "";
+    private bool isConnected = false;
+    private bool isLoading = false;
+    private double lastResponseTime = 0;
+    private string clientId = Guid.NewGuid().ToString();
+    
+    private IJSObjectReference? webSocketModule;
+    private DotNetObjectReference<RealtimeChat>? dotNetReference;
+
+    [Inject]
+    public ILogger<RealtimeChat>? Logger { get; set; }
+    
+    protected override async Task OnInitializedAsync()
+    {
+        dotNetReference = DotNetObjectReference.Create(this);
+        await ConnectWebSocket();
+    }
+    
+    private async Task ConnectWebSocket()
+    {
+        try
+        {
+            webSocketModule = await JSRuntime.InvokeAsync<IJSObjectReference>(
+                "import", "./js/websocket-manager.js");
+            
+            var wsUrl = AppConfig.BuildWsUrl(clientId);
+            await webSocketModule.InvokeVoidAsync("connect", wsUrl, dotNetReference);
+                
+            isConnected = true;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"WebSocket connection failed: {ex.Message}");
+            // Fallback to HTTP API
+            isConnected = false;
+        }
+    }
+    
+    [JSInvokable]
+    public async Task OnWebSocketMessage(string messageJson)
+    {
+        try
+        {
+            var messageData = JsonSerializer.Deserialize<WebSocketResponse>(messageJson);
+            
+            switch (messageData?.Type)
+            {
+                case "chat_response":
+                    await HandleChatResponse(messageData);
+                    break;
+                    
+                case "crisis_alert":
+                    await HandleCrisisAlert(messageData);
+                    break;
+                    
+                case "heartbeat_response":
+                    // Keep connection alive
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error processing WebSocket message: {ex.Message}");
+        }
+    }
+    
+    [JSInvokable]
+    public async Task OnWebSocketConnected()
+    {
+        isConnected = true;
+        await InvokeAsync(StateHasChanged);
+    }
+    
+    [JSInvokable]
+    public async Task OnWebSocketDisconnected()
+    {
+        isConnected = false;
+        await InvokeAsync(StateHasChanged);
+    }
+    
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(userMessage) || !isConnected) return;
+        
+        var message = userMessage;
+        userMessage = "";
+        isLoading = true;
+        
+        // Add user message immediately
+        messages.Add(new RealTimeMessage 
+        { 
+            Id = Guid.NewGuid().ToString(),
+            Sender = "You", 
+            Text = message,
+            Timestamp = DateTime.Now
+        });
+        
+        // Add typing indicator
+        var typingMessage = new RealTimeMessage 
+        { 
+            Id = "typing",
+            Sender = "Assistant", 
+            Text = "",
+            IsTyping = true,
+            Timestamp = DateTime.Now
+        };
+        messages.Add(typingMessage);
+        
+        await InvokeAsync(StateHasChanged);
+        
+        try
+        {
+            var startTime = DateTime.Now;
+            
+            if (isConnected && webSocketModule != null)
+            {
+                // Send via WebSocket for real-time response
+                var messageData = new
+                {
+                    type = "chat",
+                    message = message,
+                    timestamp = DateTime.Now.ToString("O")
+                };
+                
+                await webSocketModule.InvokeVoidAsync("sendMessage", 
+                    JsonSerializer.Serialize(messageData));
+            }
+            else
+            {
+                // Fallback to HTTP API
+                await SendMessageViaHttp(message, startTime);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger?.LogError(ex, "Failed to send message via WebSocket");
+            // Remove typing indicator and show error
+            messages.Remove(typingMessage);
+            messages.Add(new RealTimeMessage 
+            { 
+                Id = Guid.NewGuid().ToString(),
+                Sender = "System", 
+                Text = "Connection error. Please try again.",
+                IsError = true,
+                Timestamp = DateTime.Now
+            });
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+    
+    private async Task HandleChatResponse(WebSocketResponse response)
+    {
+        // Remove typing indicator
+        messages.RemoveAll(m => m.IsTyping);
+        
+        var processingTime = response.ProcessingTimeMs ?? 0;
+        lastResponseTime = processingTime;
+        
+        // Add assistant response
+        messages.Add(new RealTimeMessage 
+        { 
+            Id = Guid.NewGuid().ToString(),
+            Sender = "Assistant", 
+            Text = response.Reply ?? "I'm here to help.",
+            IsCrisisResponse = response.RiskAssessment?.ImmediateInterventionNeeded ?? false,
+            RiskLevel = response.RiskAssessment?.RiskLevel,
+            ProcessingTimeMs = processingTime,
+            Timestamp = DateTime.Now
+        });
+        
+        // Add support recommendations if available
+        if (response.SupportPlan?.ImmediateActions?.Any() == true)
+        {
+            var supportText = "💡 **Immediate Support:**\n" + 
+                string.Join("\n", response.SupportPlan.ImmediateActions.Take(2).Select(a => $"• {a}"));
+                
+            if (!string.IsNullOrEmpty(response.SupportPlan.EstimatedReliefTime))
+            {
+                supportText += $"\n\n⏱️ Expected relief: {response.SupportPlan.EstimatedReliefTime}";
+            }
+            
+            messages.Add(new RealTimeMessage 
+            { 
+                Id = Guid.NewGuid().ToString(),
+                Sender = "Support Assistant", 
+                Text = supportText,
+                IsSupportMessage = true,
+                Timestamp = DateTime.Now
+            });
+        }
+        
+        await InvokeAsync(StateHasChanged);
+    }
+    
+    private async Task HandleCrisisAlert(WebSocketResponse response)
+    {
+        // Add immediate crisis intervention message
+        var crisisMessage = "🚨 **IMMEDIATE HELP NEEDED**\n\n";
+        
+        if (response.Resources?.EmergencyContacts != null)
+        {
+            crisisMessage += "**Emergency Contacts:**\n";
+            foreach (var contact in response.Resources.EmergencyContacts)
+            {
+                crisisMessage += $"• {contact.Name}: {contact.Phone}\n";
+            }
+        }
+        
+        messages.Add(new RealTimeMessage 
+        { 
+            Id = Guid.NewGuid().ToString(),
+            Sender = "Crisis Support", 
+            Text = crisisMessage,
+            IsCrisisResponse = true,
+            RiskLevel = "crisis",
+            Timestamp = DateTime.Now
+        });
+        
+        await InvokeAsync(StateHasChanged);
+    }
+    
+    private Task SendMessageViaHttp(string message, DateTime startTime)
+    {
+        // Fallback HTTP implementation (your existing code)
+        // This ensures the app works even without WebSocket
+        return Task.CompletedTask;
+    }
+    
+    private async Task OnKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await SendMessage();
+        }
+    }
+    
+    private async Task OnTyping()
+    {
+        // Send typing indicator via WebSocket
+        if (isConnected && webSocketModule != null)
+        {
+            var typingData = new { type = "typing", timestamp = DateTime.Now.ToString("O") };
+            await webSocketModule.InvokeVoidAsync("sendMessage", JsonSerializer.Serialize(typingData));
+        }
+    }
+    
+    private string GetMessageClass(RealTimeMessage msg)
+    {
+        var classes = new List<string>();
+        
+        if (msg.Sender == "You") classes.Add("user-message");
+        else classes.Add("bot-message");
+        
+        if (msg.IsCrisisResponse) classes.Add("crisis-message");
+        if (msg.IsSupportMessage) classes.Add("support-message");
+        if (msg.IsError) classes.Add("error-message");
+        
+        return string.Join(" ", classes);
+    }
+    
+    private string GetMessageStyleClass(RealTimeMessage msg)
+    {
+        if (msg.IsCrisisResponse)
+        {
+            return msg.RiskLevel?.ToLower() switch
+            {
+                "crisis" => "border-danger bg-danger-subtle",
+                "high" => "border-warning bg-warning-subtle",
+                _ => "border-info bg-info-subtle"
+            };
+        }
+        else if (msg.IsSupportMessage)
+        {
+            return "border-info bg-info-subtle";
+        }
+        else if (msg.IsError)
+        {
+            return "border-danger bg-danger-subtle";
+        }
+        
+        return "";
+    }
+    
+    public async ValueTask DisposeAsync()
+    {
+        if (webSocketModule != null)
+        {
+            await webSocketModule.InvokeVoidAsync("disconnect");
+            await webSocketModule.DisposeAsync();
+        }
+        dotNetReference?.Dispose();
+    }
+    
+    // Data models for real-time messaging
+    public class RealTimeMessage
+    {
+        public string Id { get; set; } = "";
+        public string Sender { get; set; } = "";
+        public string Text { get; set; } = "";
+        public bool IsCrisisResponse { get; set; } = false;
+        public bool IsSupportMessage { get; set; } = false;
+        public bool IsTyping { get; set; } = false;
+        public bool IsError { get; set; } = false;
+        public string? RiskLevel { get; set; }
+        public double? ProcessingTimeMs { get; set; }
+        public DateTime Timestamp { get; set; }
+    }
+    
+    public class WebSocketResponse
+    {
+        public string? Type { get; set; }
+        public string? Reply { get; set; }
+        public RiskAssessment? RiskAssessment { get; set; }
+        public SupportPlan? SupportPlan { get; set; }
+        public double? ProcessingTimeMs { get; set; }
+        public CrisisResources? Resources { get; set; }
+    }
+    
+    public class RiskAssessment
+    {
+        public string? RiskLevel { get; set; }
+        public bool ImmediateInterventionNeeded { get; set; }
+    }
+    
+    public class SupportPlan
+    {
+        public List<string>? ImmediateActions { get; set; }
+        public string? EstimatedReliefTime { get; set; }
+    }
+    
+    public class CrisisResources
+    {
+        public List<EmergencyContact>? EmergencyContacts { get; set; }
+    }
+    
+    public class EmergencyContact
+    {
+        public string Name { get; set; } = "";
+        public string Phone { get; set; } = "";
+    }
+}

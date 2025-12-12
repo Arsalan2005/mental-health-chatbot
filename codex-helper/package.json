@@ -1,0 +1,49 @@
+{
+  "name": "codex-helper",
+  "displayName": "Codex Helper",
+  "description": "Integrate OpenAI Codex inside VS Code",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onCommand:codex-helper.askCodex",
+    "onCommand:codex-helper.resetApiKey"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "codex-helper.askCodex",
+        "title": "Ask Codex (OpenAI)"
+      },
+      {
+        "command": "codex-helper.resetApiKey",
+        "title": "Codex: Reset API Key"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "codex-helper.askCodex",
+        "key": "ctrl+alt+o",
+        "when": "editorTextFocus"
+      }
+    ]
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "pretest": "npm run lint",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.105.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "22.x",
+    "eslint": "^9.36.0",
+    "@vscode/test-cli": "^0.0.11",
+    "@vscode/test-electron": "^2.5.2"
+  }
+}

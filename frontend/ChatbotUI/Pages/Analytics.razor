@@ -1,0 +1,308 @@
+@page "/analytics"
+@using System.Net.Http.Json
+@using System.Text.Json.Serialization
+
+<PageTitle>Mood Analytics</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-chart-line"></i> Mood Analytics Dashboard</h2>
+    <div>
+        <select @onchange="OnTimeRangeChanged" class="form-select" style="width: auto;">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+        </select>
+    </div>
+</div>
+
+@if (moodAnalytics != null)
+{
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="text-primary">@moodAnalytics.AverageMood.ToString("F1")</h2>
+                    <p class="card-text">Average Mood</p>
+                    <small class="text-muted">out of 10</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="text-success">@moodAnalytics.TotalEntries</h2>
+                    <p class="card-text">Total Entries</p>
+                    <small class="text-muted">@selectedDays days</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="@GetTrendClass(moodAnalytics.MoodTrend)">@moodAnalytics.MoodTrend</h2>
+                    <p class="card-text">Mood Trend</p>
+                    <small class="text-muted">recent pattern</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="text-info">@GetMoodRange()</h2>
+                    <p class="card-text">Mood Range</p>
+                    <small class="text-muted">high - low</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (moodAnalytics.TotalEntries > 0)
+    {
+        <div class="row mt-4">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-chart-area"></i> Mood Trend Visualization</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center">
+                            <div class="mood-chart">
+                                <!-- Simple text-based mood visualization -->
+                                <div class="row">
+                                    <div class="col-12">
+                                        <h6>Mood Scale (1-10)</h6>
+                                        <div class="progress mb-3" style="height: 30px;">
+                                            <div class="progress-bar @GetMoodBarClass(moodAnalytics.AverageMood)" 
+                                                 role="progressbar" 
+                                                 style="width: @((moodAnalytics.AverageMood / 10.0) * 100)%">
+                                                @moodAnalytics.AverageMood.ToString("F1")
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-danger">1 (Very Low)</small>
+                                            <small class="text-warning">5 (Neutral)</small>
+                                            <small class="text-success">10 (Excellent)</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-lightbulb"></i> Insights</h5>
+                    </div>
+                    <div class="card-body">
+                        @foreach (var insight in GetInsights())
+                        {
+                            <div class="alert alert-info py-2">
+                                <i class="fas fa-info-circle"></i> @insight
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+else
+{
+    <div class="text-center mt-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-3">Loading your analytics...</p>
+    </div>
+}
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-tags"></i> Most Common Tags</h5>
+            </div>
+            <div class="card-body">
+                @if (tagsSummary?.MostCommonTags?.Any() == true)
+                {
+                    @foreach (var tag in tagsSummary.MostCommonTags.Take(10))
+                    {
+                        <span class="badge bg-secondary me-2 mb-2">
+                            @tag.Key <span class="badge bg-light text-dark ms-1">@tag.Value</span>
+                        </span>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted">No tags found. Add some tags to your journal entries!</p>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-calendar-check"></i> Journal Frequency</h5>
+            </div>
+            <div class="card-body">
+                @if (moodAnalytics != null && moodAnalytics.TotalEntries > 0)
+                {
+                    var frequency = (double)moodAnalytics.TotalEntries / moodAnalytics.DaysAnalyzed;
+                    <div class="text-center">
+                        <h3 class="text-primary">@frequency.ToString("F1")</h3>
+                        <p>entries per day</p>
+                        <div class="progress">
+                            <div class="progress-bar" style="width: @(Math.Min(frequency * 100, 100))%"></div>
+                        </div>
+                        <small class="text-muted">Based on @moodAnalytics.DaysAnalyzed days</small>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted">Start journaling to see your frequency!</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private MoodAnalytics? moodAnalytics;
+    private string userId = "";
+    private TagsSummary? tagsSummary;
+    private int selectedDays = 30;
+
+    [Inject]
+    public ILogger<Analytics>? Logger { get; set; }
+
+    [Inject]
+    public UserSessionService Session { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = await Session.GetUserIdAsync();
+        await LoadAnalytics();
+        await LoadTagsSummary();
+    }
+
+    private async Task LoadAnalytics()
+    {
+        try
+        {
+            moodAnalytics = await Http.GetFromJsonAsync<MoodAnalytics>($"/journal/mood-analytics?days={selectedDays}&user_id={Uri.EscapeDataString(userId)}");
+        }
+        catch (Exception ex)
+        {
+            Logger?.LogError(ex, "Failed to load mood analytics for {Days} days", selectedDays);
+        }
+    }
+
+    private async Task LoadTagsSummary()
+    {
+        try
+        {
+            tagsSummary = await Http.GetFromJsonAsync<TagsSummary>($"/journal/tags?user_id={Uri.EscapeDataString(userId)}");
+        }
+        catch (Exception ex)
+        {
+            Logger?.LogError(ex, "Failed to load tags summary");
+        }
+    }
+
+    private async Task OnTimeRangeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int days))
+        {
+            selectedDays = days;
+            await LoadAnalytics();
+        }
+    }
+
+    private string GetTrendClass(string trend)
+    {
+        return trend?.ToLower() switch
+        {
+            "improving" => "text-success",
+            "declining" => "text-danger",
+            _ => "text-secondary"
+        };
+    }
+
+    private string GetMoodBarClass(double mood)
+    {
+        return mood switch
+        {
+            >= 8 => "bg-success",
+            >= 6 => "bg-info",
+            >= 4 => "bg-warning",
+            _ => "bg-danger"
+        };
+    }
+
+    private string GetMoodRange()
+    {
+        if (moodAnalytics?.HighestMood != null && moodAnalytics?.LowestMood != null)
+        {
+            return $"{moodAnalytics.HighestMood} - {moodAnalytics.LowestMood}";
+        }
+        return "N/A";
+    }
+
+    private List<string> GetInsights()
+    {
+        var insights = new List<string>();
+        
+        if (moodAnalytics == null) return insights;
+
+        if (moodAnalytics.AverageMood >= 7)
+        {
+            insights.Add("Your mood has been quite positive lately! Keep up the good work.");
+        }
+        else if (moodAnalytics.AverageMood >= 5)
+        {
+            insights.Add("Your mood is in a neutral range. Consider activities that bring you joy.");
+        }
+        else
+        {
+            insights.Add("Your mood seems to be on the lower side. Consider reaching out for support.");
+        }
+
+        if (moodAnalytics.MoodTrend == "improving")
+        {
+            insights.Add("Great news! Your mood trend is improving over time.");
+        }
+        else if (moodAnalytics.MoodTrend == "declining")
+        {
+            insights.Add("Your mood trend shows some decline. This might be a good time to focus on self-care.");
+        }
+
+        if (moodAnalytics.TotalEntries >= 10)
+        {
+            insights.Add("Excellent job maintaining a regular journaling habit!");
+        }
+
+        return insights;
+    }
+
+    [Inject]
+    public HttpClient Http { get; set; } = default!;
+
+    public class MoodAnalytics
+    {
+        [JsonPropertyName("average_mood")] public double AverageMood { get; set; }
+        [JsonPropertyName("total_entries")] public int TotalEntries { get; set; }
+        [JsonPropertyName("mood_trend")] public string MoodTrend { get; set; } = "";
+        [JsonPropertyName("highest_mood")] public int? HighestMood { get; set; }
+        [JsonPropertyName("lowest_mood")] public int? LowestMood { get; set; }
+        [JsonPropertyName("days_analyzed")] public int DaysAnalyzed { get; set; }
+    }
+
+    public class TagsSummary
+    {
+        [JsonPropertyName("total_unique_tags")] public int TotalUniqueTags { get; set; }
+        [JsonPropertyName("most_common_tags")] public List<KeyValuePair<string, int>>? MostCommonTags { get; set; }
+        [JsonPropertyName("tag_usage")] public Dictionary<string, int>? TagUsage { get; set; }
+    }
+}
